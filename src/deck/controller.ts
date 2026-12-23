@@ -1,6 +1,11 @@
 import { FRAME_INTERVAL_MS } from "../render/icons.js";
 import type { StatusSnapshot } from "../status/types.js";
-import { HoldDetector, type KeyEvent, type KeyEventType } from "./hold.js";
+import {
+  DEFAULT_HOLD_THRESHOLD_MS,
+  HoldDetector,
+  type KeyEvent,
+  type KeyEventType,
+} from "./hold.js";
 import { type Page, buildPage, nextPageIndex } from "./pager.js";
 import { KeyPainter } from "./painter.js";
 import { Reconnector, type Sleep } from "./reconnect.js";
@@ -28,7 +33,7 @@ export interface DeckSettings {
 
 export const DEFAULT_SETTINGS: DeckSettings = {
   brightness: 80,
-  holdThresholdMs: 350,
+  holdThresholdMs: DEFAULT_HOLD_THRESHOLD_MS,
   autoSendAfterDictate: false,
   frameIntervalMs: FRAME_INTERVAL_MS,
 };
@@ -108,6 +113,7 @@ export class DeckController {
     this.online = false;
     this.timers.clearTimeout(this.frameTimer);
     this.detector.reset();
+    if (this.talkKey !== undefined) this.finishTalk(this.talkKey);
   }
 
   private scheduleFrame(): void {

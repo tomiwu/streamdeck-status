@@ -243,11 +243,26 @@ describe("unplug and reconnect", () => {
     device.unplug();
     await new Promise((resolve) => setImmediate(resolve));
     await controller.settled();
-    expect(actions.map((action) => action.type)).toEqual(["talkStart"]);
+    expect(actions.map((action) => action.type)).toEqual(["talkStart", "talkEnd"]);
     expect(device.opens).toBe(2);
     expect(timers.pendingCount).toBe(1);
     expect(device.framesOf(2)).toHaveLength(2);
     expect(device.brightness).toBe(DEFAULT_SETTINGS.brightness);
+  });
+
+  it("lets a new dictation start after the deck was unplugged during Key 3", async () => {
+    const { device, actions } = await harness();
+    device.press(3);
+    device.unplug();
+    await new Promise((resolve) => setImmediate(resolve));
+    device.press(3);
+    device.release(3);
+    expect(actions.map((action) => action.type)).toEqual([
+      "talkStart",
+      "talkEnd",
+      "talkStart",
+      "talkEnd",
+    ]);
   });
 
   it("ends a held bot key when the deck goes away", async () => {
