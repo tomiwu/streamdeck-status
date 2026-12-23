@@ -9,7 +9,7 @@ import {
 import { type Page, buildPage, nextPageIndex } from "./pager.js";
 import { KeyPainter } from "./painter.js";
 import { Reconnector, type Sleep } from "./reconnect.js";
-import { sortByUrgency } from "./sort.js";
+import { actionableBots } from "./sort.js";
 import { IDLE_TALK, type TalkState, endTalk, sendDone, startTalk } from "./talk.js";
 import { type DeckDevice, KEY_NEXT_WAITING, KEY_SEND, KEY_TALK, type Timers } from "./types.js";
 import { buildIcons } from "./view.js";
@@ -143,7 +143,7 @@ export class DeckController {
   }
 
   private page(): Page {
-    const page = buildPage(sortByUrgency(this.snapshot.bots), this.pageIndex);
+    const page = buildPage(actionableBots(this.snapshot.bots), this.pageIndex);
     this.pageIndex = page.index;
     return page;
   }
@@ -189,10 +189,9 @@ export class DeckController {
     if (botId !== undefined) this.act({ type: "open", botId });
   }
 
-  /** The bot that a key opens. Key 0 opens the most urgent waiting bot. */
+  /** The bot that a key opens. Key 0 opens the first actionable bot. */
   private targetBot(key: number): string | undefined {
-    if (key === KEY_NEXT_WAITING)
-      return sortByUrgency(this.snapshot.bots).find((b) => b.waiting)?.id;
+    if (key === KEY_NEXT_WAITING) return actionableBots(this.snapshot.bots)[0]?.id;
     const entry = this.page().keys.find((item) => item.key === key);
     return entry?.kind === "bot" ? entry.bot.id : undefined;
   }

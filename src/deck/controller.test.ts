@@ -13,7 +13,14 @@ import { FakeDeckDevice, FakeTimers, bot } from "./fakes.js";
 const DARK = new Uint8Array(FRAME_BYTES);
 const FRAME_MS = DEFAULT_SETTINGS.frameIntervalMs;
 
-function snapshot(bots = [bot("a", "waiting", true), bot("b", "active"), bot("c", "done")]) {
+const BOTS = [
+  bot("c", "active"),
+  bot("b", "waiting-input", true, "Beta Bot"),
+  bot("d", "done"),
+  bot("a", "waiting", true, "Alpha Bot"),
+];
+
+function snapshot(bots = BOTS) {
   const empty: StatusSnapshot = {
     version: 1,
     generatedAt: "2030-01-01T00:00:00Z",
@@ -51,11 +58,17 @@ describe("start", () => {
     expect(lastFrame(device, 4)).toEqual(renderIcon({ kind: "send-idle" }));
   });
 
-  it("puts the most urgent bot on Key 5", async () => {
+  it("puts only the bots that wait on Keys 5 and up, sorted by name", async () => {
     const { device } = await harness();
-    expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "waiting", label: "A" }));
-    expect(lastFrame(device, 6)).toEqual(renderIcon({ kind: "active", label: "B" }));
-    expect(lastFrame(device, 7)).toEqual(renderIcon({ kind: "paused", label: "C" }));
+    expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "waiting-bot", label: "Alpha Bot" }));
+    expect(lastFrame(device, 6)).toEqual(renderIcon({ kind: "waiting-bot", label: "Beta Bot" }));
+    expect(lastFrame(device, 7)).toEqual(DARK);
+  });
+
+  it("keeps Key 1 and the bot keys dark when nothing runs or waits", async () => {
+    const { device } = await harness({}, [bot("d", "done"), bot("p", "paused")]);
+    expect(lastFrame(device, 0)).toEqual(renderIcon({ kind: "done" }));
+    for (const key of [1, 5, 6, 14]) expect(lastFrame(device, key)).toEqual(DARK);
   });
 });
 
@@ -84,9 +97,11 @@ describe("animation", () => {
 
   it("changes a key when new status comes", async () => {
     const { device, controller } = await harness();
-    controller.setSnapshot(snapshot([bot("z", "done")]));
+    controller.setSnapshot(snapshot([bot("z", "waiting", true, "Zed")]));
     await controller.settled();
-    expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "paused", label: "Z" }));
+    expect(lastFrame(device, 5)).toEqual(
+      renderIcon({ kind: "waiting-bot", label: "Zed", tick: 0 }),
+    );
     expect(lastFrame(device, 6)).toEqual(DARK);
   });
 });
@@ -198,7 +213,7 @@ describe("Key 3 and Key 4", () => {
 
 describe("pages", () => {
   const many = Array.from({ length: 11 }, (_, i) =>
-    bot(`b${String(i).padStart(2, "0")}`, "active"),
+    bot(`b${String(i).padStart(2, "0")}`, "waiting", true),
   );
 
   it("shows Next Page on Key 14 and cycles the pages with a tap", async () => {
@@ -208,7 +223,7 @@ describe("pages", () => {
     device.release(14);
     await controller.settled();
     expect(lastFrame(device, 14)).toEqual(renderIcon({ kind: "next-page", label: "2/2" }));
-    expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "active", label: "B09" }));
+    expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "waiting-bot", label: "b09" }));
     device.press(5);
     device.release(5);
     expect(actions).toEqual([{ type: "open", botId: "b09" }]);
@@ -222,9 +237,9 @@ describe("pages", () => {
     const { device, controller } = await harness({}, many);
     device.press(14);
     device.release(14);
-    controller.setSnapshot(snapshot([bot("only", "active")]));
+    controller.setSnapshot(snapshot([bot("only", "waiting", true)]));
     await controller.settled();
-    expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "active", label: "ONLY" }));
+    expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "waiting-bot", label: "only" }));
     expect(lastFrame(device, 14)).toEqual(DARK);
   });
 
@@ -280,7 +295,7 @@ describe("unplug and reconnect", () => {
     await controller.settled();
     await controller.settled();
     expect(device.opens).toBe(2);
-    expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "waiting", label: "N" }));
+    expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "waiting-bot", label: "n" }));
   });
 
   it("stops: closes the deck and stops the animation", async () => {

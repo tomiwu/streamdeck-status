@@ -26,6 +26,7 @@ describe("parseBotStatus", () => {
     const bot = parseBotStatus("alpha", "---\nstate: Working\n---\n# Fix the invented bug\nmore");
     expect(bot).toEqual({
       id: "alpha",
+      name: "Fix the invented bug",
       state: "working",
       waiting: false,
       summary: "Fix the invented bug",
@@ -42,7 +43,13 @@ describe("parseBotStatus", () => {
 
   it("uses unknown when the frontmatter is missing", () => {
     const bot = parseBotStatus("b", "Only a body line\n");
-    expect(bot).toEqual({ id: "b", state: "unknown", waiting: false, summary: "Only a body line" });
+    expect(bot).toEqual({
+      id: "b",
+      name: "b",
+      state: "unknown",
+      waiting: false,
+      summary: "Only a body line",
+    });
   });
 
   it("uses unknown when the state field is missing or empty", () => {
@@ -68,5 +75,36 @@ describe("parseBotStatus", () => {
 
   it("uses custom waiting prefixes", () => {
     expect(parseBotStatus("b", "---\nstate: paused\n---\n", ["paused"]).waiting).toBe(true);
+  });
+});
+
+describe("bot name", () => {
+  it("reads the bot field of the frontmatter", () => {
+    const text = "---\nbot:  Filtr Połączeń \nstate: waiting\n---\n# Other heading\n";
+    expect(parseBotStatus("0f3a9c", text).name).toBe("Filtr Połączeń");
+  });
+
+  it.each([
+    ["# Kolędy Pianino — Status 2030-01-01", "Kolędy Pianino"],
+    ["## Code Factory Dashboard - status: ok", "Code Factory Dashboard"],
+    ["#   Plain Name  ", "Plain Name"],
+    ["text first\n# Later Name", "Later Name"],
+  ])("uses the first heading %j when the bot field is missing", (body, name) => {
+    expect(parseBotStatus("0f3a9c", body).name).toBe(name);
+  });
+
+  it("uses the heading when the bot field is empty", () => {
+    expect(parseBotStatus("0f3a9c", "---\nbot: \n---\n# Deck Bot\n").name).toBe("Deck Bot");
+  });
+
+  it("uses the ID when no name is found", () => {
+    expect(parseBotStatus("0f3a9c", "---\nstate: done\n---\nno heading\n").name).toBe("0f3a9c");
+    expect(parseBotStatus("0f3a9c", "# — Status\n").name).toBe("0f3a9c");
+  });
+
+  it("removes secrets from the name and cuts a long name", () => {
+    const token = fakeGithubToken();
+    expect(parseBotStatus("b", `---\nbot: Bot ${token}\n---\n`).name).toBe("Bot [REDACTED]");
+    expect(parseBotStatus("b", `# ${"n".repeat(300)}`).name).toHaveLength(80);
   });
 });
