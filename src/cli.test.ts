@@ -233,6 +233,8 @@ describe("keys", () => {
     device.release(5);
     await settle();
     expect(log).toContain("Action open failed: openBot:alpha failed");
+    expect(log).toContain("key 5 tap");
+    expect(log).toContain("open alpha (alpha)");
     signal();
     await done;
   });

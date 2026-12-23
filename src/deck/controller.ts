@@ -1,5 +1,6 @@
+import { redact } from "../redaction.js";
 import { FRAME_INTERVAL_MS } from "../render/icons.js";
-import type { StatusSnapshot } from "../status/types.js";
+import type { BotStatus, StatusSnapshot } from "../status/types.js";
 import {
   DEFAULT_HOLD_THRESHOLD_MS,
   HoldDetector,
@@ -13,6 +14,7 @@ import { actionableBots } from "./sort.js";
 import { IDLE_TALK, type TalkState, endTalk, sendDone, startTalk } from "./talk.js";
 import { type DeckDevice, KEY_NEXT_WAITING, KEY_SEND, KEY_TALK, type Timers } from "./types.js";
 import { buildIcons } from "./view.js";
+import { sleptBetween } from "./wake.js";
 
 /** What the deck asks the host to do. The host runs these with macOS tools. */
 export type DeckAction =
@@ -56,6 +58,8 @@ export class DeckController {
   private tick = 0;
   private online = false;
   private frameTimer: unknown;
+  /** Wall clock time when the last frame was scheduled. */
+  private lastTickMs = 0;
   private drawing: Promise<void> = Promise.resolve();
   private readonly detector: HoldDetector;
   private readonly painter: KeyPainter;
@@ -67,6 +71,8 @@ export class DeckController {
     sleep: Sleep,
     private readonly settings: DeckSettings,
     private readonly act: (action: DeckAction) => void,
+    /** Gets one short line for each key event, action and device event. Secrets are removed. */
+    private readonly log: (message: string) => void = () => {},
   ) {
     this.detector = new HoldDetector(
       timers,
@@ -110,11 +116,13 @@ export class DeckController {
     await device.setBrightness(this.settings.brightness);
     this.painter.forget();
     this.online = true;
+    this.say("deck connected");
     this.refresh();
     this.scheduleFrame();
   }
 
   private disconnected(): void {
+    this.say("deck disconnected");
     this.online = false;
     this.timers.clearTimeout(this.frameTimer);
     this.detector.reset();
@@ -122,10 +130,16 @@ export class DeckController {
   }
 
   private scheduleFrame(): void {
+    this.lastTickMs = this.timers.now();
     this.frameTimer = this.timers.setTimeout(() => this.frame(), this.settings.frameIntervalMs);
   }
 
+  /** The frame timer is also the watchdog. A late frame means that the computer slept. */
   private frame(): void {
+    if (sleptBetween(this.lastTickMs, this.timers.now())) {
+      this.recover("sleep/wake");
+      return;
+    }
     this.tick += 1;
     this.refresh();
     this.scheduleFrame();
@@ -133,7 +147,17 @@ export class DeckController {
 
   /** Queue a drawing. A write error means that the deck is gone. */
   private refresh(): void {
-    this.drawing = this.drawing.then(() => this.render()).catch(() => this.reconnector.lost());
+    this.drawing = this.drawing.then(() => this.render()).catch(() => this.recover("write failed"));
+  }
+
+  /** Close the USB handle that can be dead and open the deck again. Do not wait for the loop. */
+  private recover(reason: string): void {
+    this.say(`deck ${reason}: reconnect`);
+    void this.reconnector.lost();
+  }
+
+  private say(message: string): void {
+    this.log(redact(message));
   }
 
   private async render(): Promise<void> {
@@ -169,6 +193,7 @@ export class DeckController {
       holdStart: (key) => this.onHoldStart(key),
       holdEnd: (key) => this.finishTalk(key),
     };
+    this.say(`key ${event.key} ${event.type}`);
     handlers[event.type](event.key);
   }
 
@@ -179,21 +204,23 @@ export class DeckController {
   }
 
   private onHoldStart(key: number): void {
-    const botId = this.targetBot(key);
-    if (botId === undefined) return;
-    this.open(botId);
+    const bot = this.targetBot(key);
+    if (bot === undefined) return;
+    this.open(bot);
     this.beginTalk(key);
   }
 
-  private open(botId: string | undefined): void {
-    if (botId !== undefined) this.act({ type: "open", botId });
+  private open(bot: BotStatus | undefined): void {
+    if (bot === undefined) return;
+    this.say(`open ${bot.name} (${bot.id})`);
+    this.act({ type: "open", botId: bot.id });
   }
 
   /** The bot that a key opens. Key 0 opens the first actionable bot. */
-  private targetBot(key: number): string | undefined {
-    if (key === KEY_NEXT_WAITING) return actionableBots(this.snapshot.bots)[0]?.id;
+  private targetBot(key: number): BotStatus | undefined {
+    if (key === KEY_NEXT_WAITING) return actionableBots(this.snapshot.bots)[0];
     const entry = this.page().keys.find((item) => item.key === key);
-    return entry?.kind === "bot" ? entry.bot.id : undefined;
+    return entry?.kind === "bot" ? entry.bot : undefined;
   }
 
   private isNextPage(key: number): boolean {
@@ -201,7 +228,9 @@ export class DeckController {
   }
 
   private nextPage(): void {
-    this.pageIndex = nextPageIndex(this.page());
+    const page = this.page();
+    this.pageIndex = nextPageIndex(page);
+    this.say(`nextPage ${this.pageIndex + 1}/${page.count}`);
     this.refresh();
   }
 
@@ -210,6 +239,7 @@ export class DeckController {
     if (this.talk.talking) return;
     this.talk = startTalk(this.talk);
     this.talkKey = key;
+    this.say("talkStart");
     this.act({ type: "talkStart" });
     this.refresh();
   }
@@ -219,6 +249,7 @@ export class DeckController {
     if (this.talkKey !== key) return;
     this.talk = endTalk(this.talk);
     this.talkKey = undefined;
+    this.say("talkEnd");
     this.act({ type: "talkEnd" });
     if (this.settings.autoSendAfterDictate && !this.reconnector.isStopped) this.send();
     this.refresh();
@@ -227,6 +258,7 @@ export class DeckController {
   private send(): void {
     if (!this.talk.sendReady) return;
     this.talk = sendDone(this.talk);
+    this.say("send");
     this.act({ type: "send" });
     this.refresh();
   }

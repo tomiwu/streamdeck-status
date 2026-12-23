@@ -77,7 +77,22 @@ describe("Reconnector", () => {
     const first = reconnector.lost();
     const second = reconnector.lost();
     await Promise.all([first, second]);
-    expect(log.filter((entry) => entry === "connected")).toHaveLength(2);
+    expect(log).toEqual(["connected", "lost", "connected"]);
+  });
+
+  it("opens again when the new device goes away while it connects", async () => {
+    const device = new FakeDeckDevice();
+    const log: string[] = [];
+    const reconnector: Reconnector = new Reconnector(device, async () => {}, {
+      onConnected: async () => {
+        log.push("connected");
+        if (device.opens === 1) void reconnector.lost();
+      },
+      onLost: () => void log.push("lost"),
+    });
+    await reconnector.start();
+    expect(log).toEqual(["connected", "lost", "connected"]);
+    expect(device.opens).toBe(2);
   });
 
   it("stops the loop and closes the deck", async () => {
