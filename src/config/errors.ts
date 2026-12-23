@@ -32,30 +32,30 @@ function isDefaultMessage(issue: ZodIssue): boolean {
   return issue.message === "Required" || issue.message.startsWith("Expected ");
 }
 
-type Expectation = (issue: ZodIssue) => string;
-
-const EXPECTATIONS: Partial<Record<ZodIssue["code"], Expectation>> = {
-  invalid_type: (issue) =>
-    isDefaultMessage(issue) && issue.code === "invalid_type"
-      ? `a value of type ${issue.expected}`
-      : issue.message,
-  invalid_union_discriminator: (issue) =>
-    issue.code === "invalid_union_discriminator"
-      ? `one of ${issue.options.map((option) => `"${String(option)}"`).join(", ")}`
-      : "",
-  unrecognized_keys: () => "only the documented keys",
-};
-
 function expectedOf(issue: ZodIssue): string {
-  return EXPECTATIONS[issue.code]?.(issue) ?? issue.message;
+  switch (issue.code) {
+    case "invalid_type":
+      return isDefaultMessage(issue) ? `a value of type ${issue.expected}` : issue.message;
+    case "invalid_union_discriminator":
+      return `one of ${issue.options.map((option) => `"${String(option)}"`).join(", ")}`;
+    case "unrecognized_keys":
+      return "only the documented keys";
+    default:
+      return issue.message;
+  }
 }
 
 function detailOf(issue: ZodIssue): string {
-  if (issue.code === "unrecognized_keys") return `Remove: ${issue.keys.join(", ")}.`;
-  if (issue.code === "invalid_type" && issue.received === "undefined")
-    return "The field is missing.";
-  if (issue.code === "invalid_type") return `The value has the type ${issue.received}.`;
-  return "";
+  switch (issue.code) {
+    case "unrecognized_keys":
+      return `Remove: ${issue.keys.join(", ")}.`;
+    case "invalid_type":
+      return issue.received === "undefined"
+        ? "The field is missing."
+        : `The value has the type ${issue.received}.`;
+    default:
+      return "";
+  }
 }
 
 /** Dotted path of an issue. */

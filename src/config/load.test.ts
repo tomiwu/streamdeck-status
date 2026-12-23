@@ -125,6 +125,7 @@ describe("invalid values", () => {
     ["icons.active", "icons:\n  active: ./a.png\n", "a path to a .gif file"],
     ["keyOverrides.4", "keyOverrides:\n  '4': bot\n", "a key number from 5 to 14"],
     ["keyOverrides.15", "keyOverrides:\n  '15': bot\n", "a key number from 5 to 14"],
+    ["keyOverrides.05", "keyOverrides:\n  '05': bot\n", "a key number from 5 to 14"],
     ["keyOverrides.top", "keyOverrides:\n  top: bot\n", "a key number from 5 to 14"],
     ["keyOverrides.5", "keyOverrides:\n  '5': ''\n", "a non-empty bot ID"],
   ])("names %s", (field, extra, expected) => {

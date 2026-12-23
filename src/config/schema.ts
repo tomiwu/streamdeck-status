@@ -56,8 +56,10 @@ const handy = z
 
 const gifPath = z.string().regex(/\.gif$/i, "a path to a .gif file");
 
-const isBotKey = (key: string) =>
-  /^\d+$/.test(key) && Number(key) >= FIRST_BOT_KEY && Number(key) <= LAST_BOT_KEY;
+const isBotKey = (key: string) => {
+  const number = Number(key);
+  return String(number) === key && number >= FIRST_BOT_KEY && number <= LAST_BOT_KEY;
+};
 
 const botKey = z.string().refine(isBotKey, `a key number from ${FIRST_BOT_KEY} to ${LAST_BOT_KEY}`);
 
