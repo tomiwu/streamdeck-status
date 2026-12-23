@@ -85,9 +85,13 @@ export class DeckController {
     await this.reconnector.start();
   }
 
+  /** Release a held dictation, make the keys dark and close the deck. It sends no Enter. */
   async stop(): Promise<void> {
-    await this.reconnector.stop();
+    this.reconnector.halt();
     this.disconnected();
+    await this.drawing;
+    await this.painter.clear().catch(() => {});
+    await this.reconnector.stop();
   }
 
   /** Show new status data. */
@@ -102,6 +106,7 @@ export class DeckController {
   }
 
   private async connected(device: DeckDevice): Promise<void> {
+    if (this.reconnector.isStopped) return;
     await device.setBrightness(this.settings.brightness);
     this.painter.forget();
     this.online = true;
@@ -216,7 +221,7 @@ export class DeckController {
     this.talk = endTalk(this.talk);
     this.talkKey = undefined;
     this.act({ type: "talkEnd" });
-    if (this.settings.autoSendAfterDictate) this.send();
+    if (this.settings.autoSendAfterDictate && !this.reconnector.isStopped) this.send();
     this.refresh();
   }
 

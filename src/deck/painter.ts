@@ -29,6 +29,14 @@ export class KeyPainter {
     this.drawn.clear();
   }
 
+  /** Make all keys dark. */
+  async clear(): Promise<void> {
+    for (let key = 0; key < KEY_COUNT; key += 1) {
+      await this.device.fillKey(key, createFrame());
+    }
+    this.drawn.clear();
+  }
+
   async paint(icons: KeyIcons, tick: number): Promise<void> {
     for (let key = 0; key < KEY_COUNT; key += 1) {
       await this.paintKey(key, icons[key], tick);

@@ -24,6 +24,14 @@ Live Grok Bot status and Handy push-to-talk daemon for Elgato Stream Deck. No of
   - Hold (350 ms or more) opens that bot and holds Handy push-to-talk.
   - Key 14 becomes **Next Page** when more than 10 bots exist.
 
+## Run the Daemon
+
+1. Copy `config.example.yaml` to `config.yaml` and change the values.
+2. Set the token variable that `source.tokenEnvVar` names (default `STREAMDECK_GIST_TOKEN`).
+3. Run `npm start -- --config config.yaml`. Stop it with `Ctrl+C` or `SIGTERM`. It releases a held dictation key and clears the deck.
+
+The daemon opens a bot with `open "grokbot://app/v1/agent?id=<id>"`. A bot ID must match `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`. It sends the Handy shortcut and Enter as key events with `osascript`. In macOS System Settings, give the Accessibility permission to the app that runs the daemon (for example Terminal).
+
 ## Documentation
 
 - [Product Requirements Document](docs/PRD.md)

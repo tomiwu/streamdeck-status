@@ -290,4 +290,27 @@ describe("unplug and reconnect", () => {
     expect(timers.pendingCount).toBe(0);
     timers.advance(FRAME_MS * 5);
   });
+
+  it("stops: makes all 15 keys dark before it closes the deck", async () => {
+    const { device, controller } = await harness();
+    await controller.stop();
+    for (let key = 0; key < 15; key += 1) {
+      expect(lastFrame(device, key)?.every((byte) => byte === 0)).toBe(true);
+    }
+  });
+
+  it("stops: releases a held dictation and does not send Enter", async () => {
+    const { device, timers, actions, controller } = await harness({ autoSendAfterDictate: true });
+    device.press(3);
+    await controller.stop();
+    expect(actions.map((a) => a.type)).toEqual(["talkStart", "talkEnd"]);
+    timers.advance(FRAME_MS * 5);
+  });
+
+  it("stops: still closes the deck when the clear fails", async () => {
+    const { device, controller } = await harness();
+    device.failFills = 1;
+    await controller.stop();
+    expect(device.closes).toBe(1);
+  });
 });

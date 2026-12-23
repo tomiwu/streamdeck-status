@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "crap": "tsx scripts/crap-check.ts",
+    "start": "tsx src/main.ts",
     "collect": "tsx src/status/collect-and-publish.ts",
     "precommit": "./scripts/precommit.sh"
   },
