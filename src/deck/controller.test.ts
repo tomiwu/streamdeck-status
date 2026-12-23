@@ -52,6 +52,12 @@ async function harness(settings: Partial<DeckSettings> = {}, bots = snapshot().b
 
 const lastFrame = (device: FakeDeckDevice, key: number) => device.framesOf(key).at(-1);
 
+/** Let the reconnect loop and the drawing finish. */
+async function flush(controller: DeckController): Promise<void> {
+  await new Promise((resolve) => setImmediate(resolve));
+  await controller.settled();
+}
+
 describe("start", () => {
   it("sets the brightness and draws all 15 keys", async () => {
     const { device } = await harness({ brightness: 55 });
@@ -294,8 +300,7 @@ describe("unplug and reconnect", () => {
     const { device, controller } = await harness();
     device.failFills = 1;
     controller.setSnapshot(snapshot([bot("n", "waiting", true)]));
-    await controller.settled();
-    await controller.settled();
+    await flush(controller);
     expect(device.opens).toBe(2);
     expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "waiting-bot", label: "n" }));
   });
@@ -305,12 +310,34 @@ describe("unplug and reconnect", () => {
     device.failFills = 1;
     controller.setSnapshot(snapshot([bot("n", "waiting", true)]));
     controller.setSnapshot(snapshot([bot("m", "waiting", true)]));
-    await controller.settled();
-    await controller.settled();
-    await controller.settled();
+    await flush(controller);
     expect(log.filter((line) => line === "deck write failed: reconnect")).toHaveLength(1);
     expect(device.opens).toBe(2);
     expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "waiting-bot", label: "m" }));
+  });
+
+  it("does not wait for the reconnect loop to finish a drawing or a stop", async () => {
+    const device = new FakeDeckDevice();
+    let waits = 0;
+    const controller = new DeckController(
+      device,
+      new FakeTimers(),
+      () => {
+        waits += 1;
+        return new Promise<void>(() => {});
+      },
+      DEFAULT_SETTINGS,
+      () => {},
+    );
+    await controller.start();
+    await controller.settled();
+    device.failFills = 1;
+    device.failOpens = 1;
+    controller.setSnapshot(snapshot([bot("n", "waiting", true)]));
+    await flush(controller);
+    expect(waits).toBe(1);
+    await controller.stop();
+    expect(device.closes).toBe(1);
   });
 
   it("stops: closes the deck and stops the animation", async () => {
@@ -344,12 +371,6 @@ describe("unplug and reconnect", () => {
     expect(device.closes).toBe(1);
   });
 });
-
-/** Let the reconnect loop and the drawing finish. */
-async function flush(controller: DeckController): Promise<void> {
-  await new Promise((resolve) => setImmediate(resolve));
-  await controller.settled();
-}
 
 describe("sleep and wake", () => {
   it("opens the deck again when the clock jumps after a sleep, and keys still work", async () => {

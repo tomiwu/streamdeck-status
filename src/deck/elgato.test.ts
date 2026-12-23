@@ -75,6 +75,16 @@ describe("ElgatoDeckDevice", () => {
     ]);
   });
 
+  it("passes key events of the new handle after it opens again", async () => {
+    const { device, handles } = setup();
+    const seen: [number, boolean][] = [];
+    device.onKey((key, down) => seen.push([key, down]));
+    await device.open();
+    await device.open();
+    handles[1]?.keyHandler(9, true);
+    expect(seen).toEqual([[9, true]]);
+  });
+
   it("tells the owner once when the deck reports an error, and closes the handle", async () => {
     const { device, handles } = setup();
     let lost = 0;

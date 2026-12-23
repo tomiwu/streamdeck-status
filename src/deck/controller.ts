@@ -137,7 +137,7 @@ export class DeckController {
   /** The frame timer is also the watchdog. A late frame means that the computer slept. */
   private frame(): void {
     if (sleptBetween(this.lastTickMs, this.timers.now())) {
-      void this.recover("sleep/wake");
+      this.recover("sleep/wake");
       return;
     }
     this.tick += 1;
@@ -150,10 +150,10 @@ export class DeckController {
     this.drawing = this.drawing.then(() => this.render()).catch(() => this.recover("write failed"));
   }
 
-  /** Close the USB handle that can be dead and open the deck again. */
-  private recover(reason: string): Promise<void> {
+  /** Close the USB handle that can be dead and open the deck again. Do not wait for the loop. */
+  private recover(reason: string): void {
     this.say(`deck ${reason}: reconnect`);
-    return this.reconnector.lost();
+    void this.reconnector.lost();
   }
 
   private say(message: string): void {
