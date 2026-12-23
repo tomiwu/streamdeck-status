@@ -27,6 +27,15 @@ describe("redact", () => {
     expect(redact("token=abc123def api_key: zzz999")).toBe("[REDACTED] [REDACTED]");
   });
 
+  it("removes a Basic credential in an Authorization header", () => {
+    expect(redact("Authorization: Basic dXNlcjpwYXNzd29yZA==")).toBe("Authorization: [REDACTED]");
+  });
+
+  it("keeps prose that starts with the word Basic", () => {
+    const log = "Basic configuration loaded";
+    expect(redact(log)).toBe(log);
+  });
+
   it("keeps a log that has no secret unchanged", () => {
     const log = "poll ok: 3 bots running, 0 failed";
     expect(redact(log)).toBe(log);

@@ -6,8 +6,10 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /github_pat_[A-Za-z0-9_]{22,}/g,
   // GitHub classic token (PAT, OAuth, user, server, refresh).
   /\bgh[pousr]_[A-Za-z0-9]{36,}\b/g,
-  // HTTP Authorization header value (Bearer, token, Basic).
-  /\b(?:Bearer|Basic|token)\s+[A-Za-z0-9._~+/=-]{8,}/gi,
+  // Bearer credential.
+  /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
+  // Basic or token credential. It must follow "Authorization:" so that prose is not changed.
+  /(?<=\bAuthorization\s*[:=]\s*)(?:Basic|token)\s+[A-Za-z0-9._~+/=-]{8,}/gi,
   // Key-value pair such as token=abc or api_key: abc.
   /\b(?:access_token|api[_-]?key|auth[_-]?token|secret|token|password)\b\s*[=:]\s*\S+/gi,
 ];
