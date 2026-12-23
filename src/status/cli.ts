@@ -1,3 +1,4 @@
+import { errorMessage } from "../error-message.js";
 import { redact } from "../redaction.js";
 import { type CliConfig, USAGE, parseCliArgs } from "./cli-args.js";
 import { collectSnapshot } from "./collect.js";
@@ -42,7 +43,7 @@ async function tryPublish(config: CliConfig, deps: CliDeps): Promise<boolean> {
     await publishOnce(config, deps);
     return true;
   } catch (error) {
-    deps.log(redact(`Publish failed: ${error instanceof Error ? error.message : String(error)}`));
+    deps.log(redact(`Publish failed: ${errorMessage(error)}`));
     return false;
   }
 }
@@ -69,7 +70,7 @@ export async function runCli(
   try {
     return await execute(parseCliArgs(argv, env), deps);
   } catch (error) {
-    deps.log(redact(`${error instanceof Error ? error.message : String(error)}\n${USAGE}`));
+    deps.log(redact(`${errorMessage(error)}\n${USAGE}`));
     return 2;
   }
 }

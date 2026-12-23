@@ -1,5 +1,6 @@
-import { redact } from "../redaction.js";
 import type { Timers } from "../deck/types.js";
+import { errorMessage } from "../error-message.js";
+import { redact } from "../redaction.js";
 import type { StatusSnapshot, StatusSource } from "./types.js";
 
 export interface PollerOptions {
@@ -43,8 +44,7 @@ export class StatusPoller {
       const snapshot = await this.source.read();
       if (this.running) this.options.onSnapshot(snapshot);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      this.options.log(redact(`Status read failed: ${reason}`));
+      this.options.log(redact(`Status read failed: ${errorMessage(error)}`));
     }
   }
 }

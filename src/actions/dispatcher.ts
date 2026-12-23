@@ -1,4 +1,5 @@
 import type { DeckAction } from "../deck/controller.js";
+import { errorMessage } from "../error-message.js";
 import { redact } from "../redaction.js";
 import type { ActionRunner } from "./types.js";
 
@@ -46,8 +47,7 @@ export class ActionDispatcher {
     try {
       await (this.handlers[action.type] as (a: DeckAction) => Promise<void>)(action);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      this.options.log(redact(`Action ${action.type} failed: ${reason}`));
+      this.options.log(redact(`Action ${action.type} failed: ${errorMessage(error)}`));
     }
   }
 }

@@ -8,6 +8,7 @@ import type { Config } from "./config/schema.js";
 import { DeckController, type DeckSettings } from "./deck/controller.js";
 import type { Sleep } from "./deck/reconnect.js";
 import type { DeckDevice, Timers } from "./deck/types.js";
+import { errorMessage } from "./error-message.js";
 import { redact } from "./redaction.js";
 import { FRAME_INTERVAL_MS } from "./render/icons.js";
 import { createSource } from "./status/create-source.js";
@@ -103,7 +104,7 @@ async function runConfigured(argv: readonly string[], deps: DaemonDeps): Promise
 }
 
 function describeFailure(error: unknown): string {
-  const reason = error instanceof Error ? error.message : String(error);
+  const reason = errorMessage(error);
   return error instanceof ConfigError ? reason : `${reason}\n${USAGE}`;
 }
 
