@@ -54,7 +54,6 @@ function labelScale(label: string): number {
 }
 
 function drawLabel(context: DrawContext, color: Rgb): void {
-  if (context.label === "") return;
   drawCenteredText(context.frame, context.label, labelScale(context.label), color);
 }
 

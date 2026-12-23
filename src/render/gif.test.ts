@@ -100,6 +100,23 @@ describe("decodeGif", () => {
     expect(pixelAt(third as Uint8Array, 71, 0)).toEqual([0, 255, 0]);
   });
 
+  it("ignores the part of a frame that is outside the canvas", () => {
+    const gif = buildGif({
+      width: 2,
+      height: 2,
+      palette: PALETTE,
+      frames: [
+        { left: 1, top: 1, width: 2, height: 2, indexes: [0, 1, 2, 3], delay: 10, disposal: 2 },
+        { left: 0, top: 0, width: 1, height: 1, indexes: [2], delay: 10 },
+      ],
+    });
+    const [first, second] = decodeGif(gif).frames as Uint8Array[];
+    expect(pixelAt(first as Uint8Array, 71, 71)).toEqual([255, 0, 0]);
+    expect(pixelAt(first as Uint8Array, 0, 71)).toEqual([0, 0, 0]);
+    expect(pixelAt(second as Uint8Array, 71, 71)).toEqual([0, 0, 0]);
+    expect(pixelAt(second as Uint8Array, 0, 0)).toEqual([0, 0, 255]);
+  });
+
   it("decodes bytes that are a view into a larger buffer", () => {
     const bytes = twoFrameGif();
     const padded = new Uint8Array(bytes.length + 5);

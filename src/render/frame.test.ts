@@ -31,7 +31,7 @@ describe("frame", () => {
     const frame = createFrame();
     fillRect(frame, 70, 70, 5, 5, [255, 0, 0]);
     expect(pixelAt(frame, 71, 71)).toEqual([255, 0, 0]);
-    expect(frame.filter((byte) => byte !== 0)).toHaveLength((4 * 3) / 3);
+    expect(frame.filter((byte) => byte !== 0)).toHaveLength(4);
   });
 
   it("scales a color and clamps the level", () => {
