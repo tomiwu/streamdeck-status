@@ -71,6 +71,8 @@ export class FakeDeckDevice implements DeckDevice {
 /** Timers with a clock that moves only when the test says so. */
 export class FakeTimers implements Timers {
   private time = 0;
+  /** Wall clock time that passed without timers, as during a computer sleep. */
+  private slept = 0;
   private nextId = 1;
   private readonly pending = new Map<number, { at: number; callback: () => void }>();
 
@@ -83,6 +85,15 @@ export class FakeTimers implements Timers {
 
   clearTimeout(handle: unknown): void {
     this.pending.delete(handle as number);
+  }
+
+  now(): number {
+    return this.time + this.slept;
+  }
+
+  /** Move only the wall clock, as a computer that sleeps does. No timer runs. */
+  suspend(ms: number): void {
+    this.slept += ms;
   }
 
   get pendingCount(): number {

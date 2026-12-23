@@ -76,6 +76,7 @@ function startDaemon(config: Config, deps: DaemonDeps): Running {
     deps.sleep,
     deckSettings(config),
     (action) => dispatcher.handle(action),
+    deps.log,
   );
   const poller = new StatusPoller(createSource(config.source, deps), deps.timers, {
     intervalMs: config.source.type === "gist" ? config.source.pollIntervalMs : FILE_POLL_MS,

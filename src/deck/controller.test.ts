@@ -35,17 +35,19 @@ async function harness(settings: Partial<DeckSettings> = {}, bots = snapshot().b
   const device = new FakeDeckDevice();
   const timers = new FakeTimers();
   const actions: DeckAction[] = [];
+  const log: string[] = [];
   const controller = new DeckController(
     device,
     timers,
     async () => {},
     { ...DEFAULT_SETTINGS, ...settings },
     (action) => actions.push(action),
+    (message) => log.push(message),
   );
   controller.setSnapshot(snapshot(bots));
   await controller.start();
   await controller.settled();
-  return { device, timers, actions, controller };
+  return { device, timers, actions, controller, log };
 }
 
 const lastFrame = (device: FakeDeckDevice, key: number) => device.framesOf(key).at(-1);
@@ -298,6 +300,19 @@ describe("unplug and reconnect", () => {
     expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "waiting-bot", label: "n" }));
   });
 
+  it("logs a failed write and opens the deck again once", async () => {
+    const { device, controller, log } = await harness();
+    device.failFills = 1;
+    controller.setSnapshot(snapshot([bot("n", "waiting", true)]));
+    controller.setSnapshot(snapshot([bot("m", "waiting", true)]));
+    await controller.settled();
+    await controller.settled();
+    await controller.settled();
+    expect(log.filter((line) => line === "deck write failed: reconnect")).toHaveLength(1);
+    expect(device.opens).toBe(2);
+    expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "waiting-bot", label: "m" }));
+  });
+
   it("stops: closes the deck and stops the animation", async () => {
     const { device, timers, controller } = await harness();
     await controller.stop();
@@ -327,5 +342,107 @@ describe("unplug and reconnect", () => {
     device.failFills = 1;
     await controller.stop();
     expect(device.closes).toBe(1);
+  });
+});
+
+/** Let the reconnect loop and the drawing finish. */
+async function flush(controller: DeckController): Promise<void> {
+  await new Promise((resolve) => setImmediate(resolve));
+  await controller.settled();
+}
+
+describe("sleep and wake", () => {
+  it("opens the deck again when the clock jumps after a sleep, and keys still work", async () => {
+    const { device, timers, actions, controller, log } = await harness();
+    const before = device.framesOf(2).length;
+    timers.suspend(60_000);
+    timers.advance(FRAME_MS);
+    await flush(controller);
+    expect(log).toContain("deck sleep/wake: reconnect");
+    expect(device.opens).toBe(2);
+    expect(device.framesOf(2)).toHaveLength(before + 1);
+    expect(timers.pendingCount).toBe(1);
+    device.press(6);
+    device.release(6);
+    expect(actions).toEqual([{ type: "open", botId: "b" }]);
+  });
+
+  it("does not reconnect for normal frame gaps", async () => {
+    const { device, timers, controller } = await harness();
+    timers.advance(FRAME_MS * 300);
+    await flush(controller);
+    expect(device.opens).toBe(1);
+  });
+
+  it("starts one reconnect loop when a sleep and an unplug come together", async () => {
+    const { device, timers, controller, log } = await harness();
+    device.failOpens = 1;
+    timers.suspend(60_000);
+    timers.advance(FRAME_MS);
+    device.unplug();
+    await flush(controller);
+    expect(log.filter((line) => line === "deck disconnected")).toHaveLength(1);
+    expect(device.opens).toBe(3);
+    expect(timers.pendingCount).toBe(1);
+  });
+});
+
+describe("log", () => {
+  it("writes key events, actions and device events", async () => {
+    const { device, timers, log } = await harness();
+    device.press(6);
+    device.release(6);
+    device.press(5);
+    timers.advance(400);
+    device.release(5);
+    device.press(4);
+    device.release(4);
+    device.unplug();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(log).toEqual([
+      "deck connected",
+      "key 6 tap",
+      "open Beta Bot (b)",
+      "key 5 holdStart",
+      "open Alpha Bot (a)",
+      "talkStart",
+      "key 5 holdEnd",
+      "talkEnd",
+      "key 4 tap",
+      "send",
+      "deck disconnected",
+      "deck connected",
+    ]);
+  });
+
+  it("writes the page change", async () => {
+    const many = Array.from({ length: 11 }, (_, i) => bot(`p${i + 10}`, "waiting", true));
+    const { device, log } = await harness({}, many);
+    device.press(14);
+    device.release(14);
+    expect(log.at(-1)).toBe("nextPage 2/2");
+  });
+
+  it("removes secrets from the log", async () => {
+    const secret = `token=${"s3cr3t"}-${Date.now()}`;
+    const { device, log } = await harness({}, [bot("x", "waiting", true, secret)]);
+    device.press(5);
+    device.release(5);
+    expect(log.join("\n")).not.toContain(secret);
+    expect(log).toContain("open [REDACTED] (x)");
+  });
+
+  it("logs nothing when no log hook is given", async () => {
+    const device = new FakeDeckDevice();
+    const controller = new DeckController(
+      device,
+      new FakeTimers(),
+      async () => {},
+      DEFAULT_SETTINGS,
+      () => {},
+    );
+    await controller.start();
+    expect(device.opens).toBe(1);
+    await controller.stop();
   });
 });

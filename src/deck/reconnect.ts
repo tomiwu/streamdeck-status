@@ -25,6 +25,10 @@ export interface ReconnectHooks {
 export class Reconnector {
   private stopped = false;
   private connecting = false;
+  /** True when the device opened in the current attempt. */
+  private opened = false;
+  /** True when the device that opened in the current attempt went away again. */
+  private lostAgain = false;
 
   constructor(
     private readonly device: DeckDevice,
@@ -38,8 +42,16 @@ export class Reconnector {
     await this.connect();
   }
 
-  /** Tell the reconnector that the device is gone. It starts to open the device again. */
+  /**
+   * Tell the reconnector that the device is gone. It starts to open the device again.
+   * While a loop runs, it starts no second loop. A loss of the device that the loop
+   * opened makes the loop try again.
+   */
   async lost(): Promise<void> {
+    if (this.connecting) {
+      this.lostAgain = this.opened;
+      return;
+    }
     this.hooks.onLost();
     await this.connect();
   }
@@ -64,7 +76,7 @@ export class Reconnector {
     this.connecting = true;
     try {
       for (let attempt = 0; !this.stopped; attempt += 1) {
-        if (await this.tryOpen()) return;
+        if ((await this.tryOpen()) && this.kept()) return;
         await this.sleep(backoffDelay(attempt));
       }
     } finally {
@@ -73,12 +85,22 @@ export class Reconnector {
   }
 
   private async tryOpen(): Promise<boolean> {
+    this.opened = false;
+    this.lostAgain = false;
     try {
       await this.device.open();
+      this.opened = true;
       await this.hooks.onConnected();
       return true;
     } catch {
       return false;
     }
+  }
+
+  /** True when the device stayed open while it connected. Else tell the owner that it is gone. */
+  private kept(): boolean {
+    if (!this.lostAgain) return true;
+    this.hooks.onLost();
+    return false;
   }
 }

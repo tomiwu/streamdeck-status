@@ -33,4 +33,6 @@ export interface DeckDevice {
 export interface Timers {
   setTimeout(callback: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
+  /** The wall clock in milliseconds. After a computer sleep, it jumps forward. */
+  now(): number;
 }

@@ -1,6 +1,6 @@
 import type { StreamDeck } from "@elgato-stream-deck/node";
 import { describe, expect, it } from "vitest";
-import { adaptStreamDeck, pickOriginalV2 } from "./node-backend.js";
+import { adaptStreamDeck, buttonIndex, pickOriginalV2 } from "./node-backend.js";
 
 describe("pickOriginalV2", () => {
   it("takes the first Original V2 and skips other models", () => {
@@ -18,7 +18,7 @@ describe("pickOriginalV2", () => {
   });
 });
 
-type Listener = (control: { index: number }) => void;
+type Listener = (control: { index: number; type?: string }) => void;
 
 function fakeStreamDeck() {
   const listeners = new Map<string, Listener>();
@@ -55,6 +55,20 @@ describe("adaptStreamDeck", () => {
     ]);
   });
 
+  it("forwards buttons and ignores encoders and LCD segments", () => {
+    const { deck, listeners } = fakeStreamDeck();
+    const seen: [number, boolean][] = [];
+    adaptStreamDeck(deck).onKey((key, down) => seen.push([key, down]));
+    listeners.get("down")?.({ index: 1, type: "encoder" });
+    listeners.get("up")?.({ index: 2, type: "lcd-segment" });
+    listeners.get("down")?.({ index: 7, type: "button" });
+    listeners.get("up")?.({ index: 7, type: "button" });
+    expect(seen).toEqual([
+      [7, true],
+      [7, false],
+    ]);
+  });
+
   it("turns an error event into an error callback", () => {
     const { deck, listeners } = fakeStreamDeck();
     let errors = 0;
@@ -63,5 +77,16 @@ describe("adaptStreamDeck", () => {
     });
     listeners.get("error")?.({ index: 0 });
     expect(errors).toBe(1);
+  });
+});
+
+describe("buttonIndex", () => {
+  it("gives the index of a button or of a control without a type", () => {
+    expect(buttonIndex({ index: 3, type: "button" })).toBe(3);
+    expect(buttonIndex({ index: 4 })).toBe(4);
+  });
+
+  it("gives undefined for a control that is not a button", () => {
+    expect(buttonIndex({ index: 0, type: "encoder" })).toBeUndefined();
   });
 });

@@ -20,6 +20,7 @@ process.exitCode = await runDaemon(process.argv.slice(2), {
   timers: {
     setTimeout: (callback, ms) => setTimeout(callback, ms),
     clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
+    now: () => Date.now(),
   },
   // The timer does not keep the process alive. A stop need not wait for a retry delay.
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms).unref()),
