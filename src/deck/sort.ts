@@ -2,10 +2,9 @@ import type { BotStatus } from "../status/types.js";
 
 const ACTIVE_STATES: ReadonlySet<string> = new Set(["active", "running"]);
 
-/** Lower rank means more urgent: 0 waiting, 1 active or running, 2 everything else. */
-export function urgencyRank(bot: BotStatus): number {
-  if (bot.waiting) return 0;
-  return ACTIVE_STATES.has(bot.state) ? 1 : 2;
+/** True when the bot does not wait and its state is active or running. */
+export function isActiveBot(bot: BotStatus): boolean {
+  return !bot.waiting && ACTIVE_STATES.has(bot.state);
 }
 
 function byNameThenId(a: BotStatus, b: BotStatus): number {

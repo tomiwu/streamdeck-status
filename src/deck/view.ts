@@ -1,8 +1,9 @@
+import { tileLines } from "../render/font.js";
 import type { IconRequest } from "../render/icons.js";
 import type { BotStatus, StatusSnapshot } from "../status/types.js";
 import type { BotKey, Page } from "./pager.js";
 import type { KeyIcons } from "./painter.js";
-import { urgencyRank } from "./sort.js";
+import { isActiveBot } from "./sort.js";
 import type { TalkState } from "./talk.js";
 import { KEY_COUNT } from "./types.js";
 
@@ -12,14 +13,18 @@ export interface ViewInput {
   talk: TalkState;
 }
 
-/** The icon of one bot tile. Only bots that wait get a tile. The tile shows the human name. */
+/**
+ * The icon of one bot tile. Only bots that wait get a tile. The tile shows the human name.
+ * When the font cannot show any character of the name, the tile shows the ID.
+ */
 export function botIcon(bot: BotStatus): IconRequest {
-  return { kind: "waiting-bot", label: bot.name };
+  const readable = tileLines(bot.name).length > 0;
+  return { kind: "waiting-bot", label: readable ? bot.name : bot.id };
 }
 
 /** Count of bots and of live loops that run now. */
 export function activeCount(snapshot: StatusSnapshot): number {
-  const bots = snapshot.bots.filter((bot) => urgencyRank(bot) === 1).length;
+  const bots = snapshot.bots.filter(isActiveBot).length;
   return bots + snapshot.loops.filter((loop) => loop.alive).length;
 }
 

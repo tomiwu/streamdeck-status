@@ -28,6 +28,13 @@ describe("botIcon", () => {
       label: "Filtr Połączeń",
     });
   });
+
+  it("gives the ID when the font cannot show any character of the name", () => {
+    expect(botIcon(bot("0f3a9c1d", "waiting", true, "日本語"))).toEqual({
+      kind: "waiting-bot",
+      label: "0f3a9c1d",
+    });
+  });
 });
 
 describe("fixed keys", () => {

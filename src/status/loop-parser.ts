@@ -89,9 +89,13 @@ function isRecent(updatedMs: number | null, deps: LoopDeps): boolean {
   return updatedMs !== null && deps.now() - updatedMs <= deps.recentWindowMs;
 }
 
-function buildLoop(files: LoopFiles, json: Record<string, unknown>, deps: LoopDeps): LoopStatus {
+function buildLoop(
+  files: LoopFiles,
+  json: Record<string, unknown>,
+  updatedMs: number | null,
+  deps: LoopDeps,
+): LoopStatus {
   const pid = toPid(files.pidText) ?? toPid(json.pid);
-  const updatedMs = findTimeMs(json);
   return {
     id: files.id,
     state: toState(json),
@@ -136,7 +140,8 @@ function buildAlerts(loop: LoopStatus): Alert[] {
 /** Parse the files of one loop. The parser never throws: bad input gives an alert. */
 export function parseLoop(files: LoopFiles, deps: LoopDeps): LoopResult {
   const json = parseJsonObject(files.statusText);
-  const loop = buildLoop(files, json, deps);
-  const recent = isRecent(findTimeMs(json), deps);
-  return { loop, alerts: needsAlerts(loop, recent) ? buildAlerts(loop) : [] };
+  const updatedMs = findTimeMs(json);
+  const loop = buildLoop(files, json, updatedMs, deps);
+  const alerts = needsAlerts(loop, isRecent(updatedMs, deps)) ? buildAlerts(loop) : [];
+  return { loop, alerts };
 }

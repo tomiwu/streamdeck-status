@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { bot } from "./fakes.js";
-import { actionableBots, urgencyRank } from "./sort.js";
+import { actionableBots, isActiveBot } from "./sort.js";
 
-describe("urgencyRank", () => {
+describe("isActiveBot", () => {
   it.each([
-    ["waiting", true, 0],
-    ["waiting-input", true, 0],
-    ["active", false, 1],
-    ["running", false, 1],
-    ["paused", false, 2],
-    ["done", false, 2],
-    ["unknown", false, 2],
-  ])("%s gives %i", (state, waiting, rank) => {
-    expect(urgencyRank(bot("x", state, waiting))).toBe(rank);
+    ["waiting", true, false],
+    ["waiting-input", true, false],
+    ["active", true, false],
+    ["active", false, true],
+    ["running", false, true],
+    ["paused", false, false],
+    ["done", false, false],
+    ["unknown", false, false],
+  ])("%s (waiting %s) gives %s", (state, waiting, active) => {
+    expect(isActiveBot(bot("x", state, waiting))).toBe(active);
   });
 });
 
