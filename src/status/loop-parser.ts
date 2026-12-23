@@ -45,7 +45,8 @@ function toPid(value: unknown): number | null {
 /** Read a time as an ISO string or as epoch milliseconds. Return null when it is invalid. */
 function toTimeMs(value: unknown): number | null {
   const time = typeof value === "string" ? Date.parse(value) : value;
-  return typeof time === "number" && Number.isFinite(time) ? time : null;
+  if (typeof time !== "number" || Number.isNaN(new Date(time).getTime())) return null;
+  return time;
 }
 
 function toState(value: unknown): string {

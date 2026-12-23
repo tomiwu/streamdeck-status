@@ -29,7 +29,7 @@ function parseFields(lines: readonly string[]): Record<string, string> {
  */
 export function parseMarkdown(text: string): ParsedMarkdown {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  const end = lines.indexOf(DELIMITER, 1);
+  const end = lines.findIndex((line, index) => index > 0 && line.trim() === DELIMITER);
   if (lines[0]?.trim() !== DELIMITER || end < 0) return { fields: {}, body: lines.join("\n") };
   return { fields: parseFields(lines.slice(1, end)), body: lines.slice(end + 1).join("\n") };
 }

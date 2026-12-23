@@ -23,6 +23,12 @@ describe("parseMarkdown", () => {
     expect(result.body).toBe("body");
   });
 
+  it("accepts a closing delimiter with trailing spaces", () => {
+    const result = parseMarkdown("---\nstate: idle\n---  \nbody");
+    expect(result.fields).toEqual({ state: "idle" });
+    expect(result.body).toBe("body");
+  });
+
   it("gives empty output for empty text", () => {
     expect(parseMarkdown("")).toEqual({ fields: {}, body: "" });
   });

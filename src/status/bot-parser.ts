@@ -1,3 +1,4 @@
+import { redact } from "../redaction.js";
 import { parseMarkdown } from "./frontmatter.js";
 import type { BotStatus } from "./types.js";
 
@@ -7,7 +8,8 @@ const MAX_SUMMARY_LENGTH = 200;
 
 /** True when the state is a prefix, or starts with the prefix and a dash. */
 export function isWaitingState(state: string, prefixes: readonly string[]): boolean {
-  return prefixes.some((prefix) => state === prefix || state.startsWith(`${prefix}-`));
+  const names = prefixes.map((prefix) => prefix.trim().toLowerCase()).filter((name) => name !== "");
+  return names.some((name) => state === name || state.startsWith(`${name}-`));
 }
 
 function normalizeState(raw: string | undefined): string {
@@ -17,10 +19,8 @@ function normalizeState(raw: string | undefined): string {
 
 function firstTextLine(body: string): string {
   const line = body.split("\n").find((item) => item.trim() !== "") ?? "";
-  return line
-    .replace(/^\s*#+\s*/, "")
-    .trim()
-    .slice(0, MAX_SUMMARY_LENGTH);
+  // Redact before the cut. A cut token could be too short to match a secret pattern.
+  return redact(line.replace(/^\s*#+\s*/, "").trim()).slice(0, MAX_SUMMARY_LENGTH);
 }
 
 /** Parse one bot status file. The parser never throws: bad input gives an `unknown` state. */

@@ -74,6 +74,14 @@ describe("parseLoop", () => {
     expect(parseLoop(files, deps([5])).loop.updatedAt).toBe(minutesAgo(1));
   });
 
+  it("treats an out of range timestamp as missing", () => {
+    for (const updatedAt of [1e20, "9999999-01-01", Number.NaN]) {
+      const files = { id: "a-loop", statusText: statusText({ updatedAt }), pidText: "5" };
+      const result = parseLoop(files, deps([5]));
+      expect(result.loop).toMatchObject({ updatedAt: null, stale: true });
+    }
+  });
+
   it("does not call a future timestamp stale", () => {
     const files = {
       id: "a-loop",

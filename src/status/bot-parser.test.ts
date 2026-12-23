@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fakeGithubToken } from "./fakes.js";
 import { isWaitingState, parseBotStatus } from "./bot-parser.js";
 
 describe("isWaitingState", () => {
@@ -7,6 +8,12 @@ describe("isWaitingState", () => {
     expect(isWaitingState("waiting-input", ["waiting"])).toBe(true);
     expect(isWaitingState("waitingroom", ["waiting"])).toBe(false);
     expect(isWaitingState("working", ["waiting"])).toBe(false);
+  });
+
+  it("ignores case and spaces in prefixes and skips empty prefixes", () => {
+    expect(isWaitingState("blocked-x", [" Blocked "])).toBe(true);
+    expect(isWaitingState("-x", [""])).toBe(false);
+    expect(isWaitingState("", [""])).toBe(false);
   });
 
   it("uses a configured prefix list", () => {
@@ -50,6 +57,13 @@ describe("parseBotStatus", () => {
 
   it("cuts a long summary", () => {
     expect(parseBotStatus("b", "x".repeat(500)).summary).toHaveLength(200);
+  });
+
+  it("does not keep the start of a secret that the length limit cuts", () => {
+    const line = `${"x".repeat(180)} ${fakeGithubToken()}`;
+    const { summary } = parseBotStatus("b", line);
+    expect(summary).not.toContain("ghp_");
+    expect(summary.endsWith("[REDACTED]")).toBe(true);
   });
 
   it("uses custom waiting prefixes", () => {
