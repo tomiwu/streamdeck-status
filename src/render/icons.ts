@@ -29,7 +29,8 @@ export type IconKind =
   | "send-ready"
   | "send-idle"
   | "paused"
-  | "done";
+  | "done"
+  | "next-page";
 
 /** What to draw. `tick` counts frames from 0 and `label` is a short text, for example a count. */
 export interface IconRequest {
@@ -120,6 +121,11 @@ function drawDone(context: DrawContext): void {
   drawRing(context.frame, 30, 5, scaleColor(GREEN, 0.3));
 }
 
+function drawNextPage(context: DrawContext): void {
+  drawBorder(context.frame, 3, scaleColor(CYAN, 0.5));
+  drawLabel(context, CYAN);
+}
+
 const DRAWERS: Record<IconKind, (context: DrawContext) => void> = {
   active: drawActive,
   waiting: drawWaiting,
@@ -131,6 +137,7 @@ const DRAWERS: Record<IconKind, (context: DrawContext) => void> = {
   "send-idle": drawSendIdle,
   paused: drawPaused,
   done: drawDone,
+  "next-page": drawNextPage,
 };
 
 const ANIMATED: ReadonlySet<IconKind> = new Set(["active", "waiting", "alert", "recording"]);
