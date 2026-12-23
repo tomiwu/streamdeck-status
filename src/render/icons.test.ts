@@ -10,6 +10,7 @@ const STATIC: IconKind[] = [
   "send-idle",
   "paused",
   "done",
+  "next-page",
 ];
 
 function litCount(frame: Uint8Array): number {
