@@ -1,0 +1,36 @@
+# Example configuration for streamdeck-status.
+# Copy this file to config.yaml and change the values.
+# All values here are invented. Never put a token in this file.
+
+source:
+  type: gist # "gist" or "file"
+  gistId: 0123456789abcdef0123456789abcdef # Use gistId or gistUrl.
+  # gistUrl: https://gist.github.com/example-user/0123456789abcdef0123456789abcdef
+  tokenEnvVar: STREAMDECK_GIST_TOKEN # Name of the environment variable that holds the token.
+  pollIntervalMs: 30000 # 1000 to 3600000
+
+# For a local test, use a JSON file instead:
+# source:
+#   type: file
+#   path: ./status.json
+
+deck:
+  brightness: 80 # 0 to 100
+  fps: 15 # 1 to 15
+
+handy:
+  shortcut: ctrl_left+space
+  holdThresholdMs: 350
+  autoSendAfterDictate: false
+
+waitingStatePrefixes:
+  - waiting
+
+# Custom GIF files. A key is a state name or a bot ID.
+icons:
+  active: ./icons/active.gif
+  example-bot: ./icons/example-bot.gif
+
+# Pin a bot ID to a key. Keys 5 to 14 hold bot tiles.
+keyOverrides:
+  "5": example-bot
