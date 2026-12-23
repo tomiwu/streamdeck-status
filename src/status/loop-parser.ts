@@ -4,8 +4,20 @@ import type { Alert, LoopStatus } from "./types.js";
 /** Default age after which a loop without updates is stalled: 10 minutes. */
 export const DEFAULT_STALE_AFTER_MS = 10 * 60 * 1000;
 
-/** States that show a loop has ended on purpose. A dead process is then normal. */
-const FINISHED_STATES: ReadonlySet<string> = new Set(["done", "complete", "completed", "stopped"]);
+/** Default age after which a loop that does not run is old and gives no alert: 24 hours. */
+export const DEFAULT_RECENT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** States that show a loop has ended on purpose or does no work. A dead process is then normal. */
+const FINISHED_STATES: ReadonlySet<string> = new Set([
+  "done",
+  "complete",
+  "completed",
+  "stopped",
+  "idle",
+]);
+
+/** JSON keys of the last update time, in the order of preference. */
+const TIME_KEYS: readonly string[] = ["updatedAt", "updated_at", "last_progress_at"];
 
 export interface LoopDeps {
   /** Tell if a process with this PID runs. */
@@ -13,6 +25,11 @@ export interface LoopDeps {
   /** Current time in milliseconds since the epoch. */
   now(): number;
   staleAfterMs: number;
+  /**
+   * A loop that does not run gives alerts only when its last update is not older than this.
+   * Old loop state directories then give no alerts.
+   */
+  recentWindowMs: number;
 }
 
 export interface LoopFiles {
@@ -49,22 +66,35 @@ function toTimeMs(value: unknown): number | null {
   return time;
 }
 
-function toState(value: unknown): string {
-  const state = typeof value === "string" ? value.trim().toLowerCase() : "";
-  return state === "" ? UNKNOWN_STATE : state;
+/** The first time in the JSON that is valid, or null. */
+function findTimeMs(json: Record<string, unknown>): number | null {
+  const times = TIME_KEYS.map((key) => toTimeMs(json[key]));
+  return times.find((time) => time !== null) ?? null;
+}
+
+function toText(value: unknown): string {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+/** A state that is not empty, then a phase that is not empty, then `unknown`. */
+function toState(json: Record<string, unknown>): string {
+  return toText(json.state) || toText(json.phase) || UNKNOWN_STATE;
 }
 
 function isStale(updatedMs: number | null, deps: LoopDeps): boolean {
   return updatedMs === null || deps.now() - updatedMs > deps.staleAfterMs;
 }
 
-function buildLoop(files: LoopFiles, deps: LoopDeps): LoopStatus {
-  const json = parseJsonObject(files.statusText);
+function isRecent(updatedMs: number | null, deps: LoopDeps): boolean {
+  return updatedMs !== null && deps.now() - updatedMs <= deps.recentWindowMs;
+}
+
+function buildLoop(files: LoopFiles, json: Record<string, unknown>, deps: LoopDeps): LoopStatus {
   const pid = toPid(files.pidText) ?? toPid(json.pid);
-  const updatedMs = toTimeMs(json.updatedAt);
+  const updatedMs = findTimeMs(json);
   return {
     id: files.id,
-    state: toState(json.state),
+    state: toState(json),
     pid,
     updatedAt: updatedMs === null ? null : new Date(updatedMs).toISOString(),
     alive: pid !== null && deps.isAlive(pid),
@@ -72,8 +102,19 @@ function buildLoop(files: LoopFiles, deps: LoopDeps): LoopStatus {
   };
 }
 
+/** A known state that is not finished. */
+function isActiveState(state: string): boolean {
+  return state !== UNKNOWN_STATE && !FINISHED_STATES.has(state);
+}
+
+/** True when the loop runs now, or when it worked a short time ago and has a PID or an active state. */
+function needsAlerts(loop: LoopStatus, recent: boolean): boolean {
+  if (FINISHED_STATES.has(loop.state)) return false;
+  if (loop.alive) return true;
+  return recent && (loop.pid !== null || isActiveState(loop.state));
+}
+
 function buildAlerts(loop: LoopStatus): Alert[] {
-  if (FINISHED_STATES.has(loop.state)) return [];
   const alerts: Alert[] = [];
   if (loop.pid !== null && !loop.alive) {
     alerts.push({
@@ -94,6 +135,8 @@ function buildAlerts(loop: LoopStatus): Alert[] {
 
 /** Parse the files of one loop. The parser never throws: bad input gives an alert. */
 export function parseLoop(files: LoopFiles, deps: LoopDeps): LoopResult {
-  const loop = buildLoop(files, deps);
-  return { loop, alerts: buildAlerts(loop) };
+  const json = parseJsonObject(files.statusText);
+  const loop = buildLoop(files, json, deps);
+  const recent = isRecent(findTimeMs(json), deps);
+  return { loop, alerts: needsAlerts(loop, recent) ? buildAlerts(loop) : [] };
 }

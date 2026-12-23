@@ -54,6 +54,21 @@ describe("collectSnapshot", () => {
     ]);
   });
 
+  it("gives no alert for a dead loop older than a custom recent window", async () => {
+    const snapshot = await collectSnapshot({
+      ...options({
+        "/workspace/x-state/x-loop.status.json": JSON.stringify({
+          phase: "reviewer",
+          updated_at: OLD,
+        }),
+        "/workspace/x-state/x-loop.pid": "11",
+      }),
+      recentWindowMs: 60 * 60 * 1000,
+    });
+    expect(snapshot.loops[0]).toMatchObject({ state: "reviewer", alive: false, stale: true });
+    expect(snapshot.alerts).toEqual([]);
+  });
+
   it("gives an empty snapshot when no directory exists", async () => {
     const snapshot = await collectSnapshot(options({}));
     expect(snapshot).toMatchObject({ version: 1, bots: [], loops: [], alerts: [] });
@@ -69,7 +84,9 @@ describe("collectSnapshot", () => {
       root: "/data",
       waitingPrefixes: ["paused"],
     });
-    expect(snapshot.bots).toEqual([{ id: "a", state: "paused", waiting: true, summary: "" }]);
+    expect(snapshot.bots).toEqual([
+      { id: "a", name: "a", state: "paused", waiting: true, summary: "" },
+    ]);
   });
 
   it("removes secrets from every output field", async () => {

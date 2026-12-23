@@ -1,5 +1,6 @@
 import { DEFAULT_WAITING_PREFIXES, parseBotStatus } from "./bot-parser.js";
 import {
+  DEFAULT_RECENT_WINDOW_MS,
   DEFAULT_STALE_AFTER_MS,
   type LoopDeps,
   type LoopResult,
@@ -15,6 +16,8 @@ export interface CollectOptions {
   /** Directory that holds the bot files and the loop state directories. */
   root?: string;
   staleAfterMs?: number;
+  /** A loop that does not run and is older than this gives no alert. Default: 24 hours. */
+  recentWindowMs?: number;
   waitingPrefixes?: readonly string[];
 }
 
@@ -50,12 +53,16 @@ async function readLoop(options: CollectOptions, dir: string, name: string): Pro
     options.fs.readText(joinPath(dir, name)),
     options.fs.readText(joinPath(dir, `${id}.pid`)),
   ]);
-  const deps = {
+  return parseLoop({ id, statusText, pidText }, loopDeps(options));
+}
+
+function loopDeps(options: CollectOptions): LoopDeps {
+  return {
     isAlive: options.isAlive,
     now: options.now,
     staleAfterMs: options.staleAfterMs ?? DEFAULT_STALE_AFTER_MS,
+    recentWindowMs: options.recentWindowMs ?? DEFAULT_RECENT_WINDOW_MS,
   };
-  return parseLoop({ id, statusText, pidText }, deps);
 }
 
 async function collectLoopsIn(options: CollectOptions, dir: string): Promise<LoopResult[]> {

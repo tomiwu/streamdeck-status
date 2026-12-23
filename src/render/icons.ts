@@ -1,4 +1,4 @@
-import { drawCenteredText, shortLabel } from "./font.js";
+import { drawCenteredText, drawTextLines, shortLabel, tileLines } from "./font.js";
 import { type Rgb, createFrame, fillRect, scaleColor } from "./frame.js";
 import { CENTER, drawBorder, drawRing, fillDisc } from "./shapes.js";
 
@@ -15,24 +15,27 @@ const CYAN: Rgb = [0, 200, 255];
 const AMBER: Rgb = [255, 176, 0];
 const RED: Rgb = [255, 32, 32];
 const GREEN: Rgb = [32, 220, 64];
-const GREY: Rgb = [110, 110, 110];
 const BLACK: Rgb = [0, 0, 0];
+const WHITE: Rgb = [255, 255, 255];
 
 /** The built-in icon kinds. */
 export type IconKind =
   | "active"
   | "waiting"
+  | "waiting-bot"
   | "alert"
   | "alert-clear"
   | "recording"
   | "talk-idle"
   | "send-ready"
   | "send-idle"
-  | "paused"
   | "done"
   | "next-page";
 
-/** What to draw. `tick` counts frames from 0 and `label` is a short text, for example a count. */
+/**
+ * What to draw. `tick` counts frames from 0. `label` is a short text, for example a count.
+ * For `waiting-bot`, `label` is the bot name. The tile shows it on up to 2 lines.
+ */
 export interface IconRequest {
   kind: IconKind;
   label?: string;
@@ -55,7 +58,8 @@ function labelScale(label: string): number {
 }
 
 function drawLabel(context: DrawContext, color: Rgb): void {
-  drawCenteredText(context.frame, context.label, labelScale(context.label), color);
+  const label = shortLabel(context.label);
+  drawCenteredText(context.frame, label, labelScale(label), color);
 }
 
 function drawActive(context: DrawContext): void {
@@ -67,6 +71,12 @@ function drawActive(context: DrawContext): void {
 function drawWaiting(context: DrawContext): void {
   fillDisc(context.frame, CENTER, CENTER, 29, scaleColor(AMBER, 0.4 + 0.6 * pulse(context.tick)));
   drawLabel(context, BLACK);
+}
+
+/** A bot that needs a response: a pulsing amber frame and the name in white on black. */
+function drawWaitingBot(context: DrawContext): void {
+  drawBorder(context.frame, 5, scaleColor(AMBER, 0.35 + 0.65 * pulse(context.tick)));
+  drawTextLines(context.frame, tileLines(context.label), 2, WHITE);
 }
 
 function drawAlert(context: DrawContext): void {
@@ -111,12 +121,6 @@ function drawSendIdle(context: DrawContext): void {
   drawSend(context, 0.2);
 }
 
-function drawPaused(context: DrawContext): void {
-  const color = scaleColor(GREY, 0.6);
-  fillRect(context.frame, 22, 18, 10, 36, color);
-  fillRect(context.frame, 40, 18, 10, 36, color);
-}
-
 function drawDone(context: DrawContext): void {
   drawRing(context.frame, 30, 5, scaleColor(GREEN, 0.3));
 }
@@ -129,18 +133,24 @@ function drawNextPage(context: DrawContext): void {
 const DRAWERS: Record<IconKind, (context: DrawContext) => void> = {
   active: drawActive,
   waiting: drawWaiting,
+  "waiting-bot": drawWaitingBot,
   alert: drawAlert,
   "alert-clear": drawAlertClear,
   recording: drawRecording,
   "talk-idle": drawTalkIdle,
   "send-ready": drawSendReady,
   "send-idle": drawSendIdle,
-  paused: drawPaused,
   done: drawDone,
   "next-page": drawNextPage,
 };
 
-const ANIMATED: ReadonlySet<IconKind> = new Set(["active", "waiting", "alert", "recording"]);
+const ANIMATED: ReadonlySet<IconKind> = new Set([
+  "active",
+  "waiting",
+  "waiting-bot",
+  "alert",
+  "recording",
+]);
 
 /** True when the icon changes from tick to tick. Only these keys need a frame rate. */
 export function isAnimated(kind: IconKind): boolean {
@@ -150,7 +160,6 @@ export function isAnimated(kind: IconKind): boolean {
 /** Draw one 72x72 RGB24 frame. The result has 15,552 bytes. */
 export function renderIcon(request: IconRequest): Uint8Array {
   const frame = createFrame();
-  const label = shortLabel(request.label ?? "");
-  DRAWERS[request.kind]({ frame, label, tick: request.tick ?? 0 });
+  DRAWERS[request.kind]({ frame, label: request.label ?? "", tick: request.tick ?? 0 });
   return frame;
 }

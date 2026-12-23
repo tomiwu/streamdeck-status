@@ -17,7 +17,7 @@ describe("KeyPainter", () => {
   it("does not draw a static key again when it did not change", async () => {
     const device = new FakeDeckDevice();
     const painter = new KeyPainter(device);
-    const same = icons([{ kind: "paused" }]);
+    const same = icons([{ kind: "done" }]);
     await painter.paint(same, 0);
     await painter.paint(same, 1);
     expect(device.framesOf(0)).toHaveLength(1);

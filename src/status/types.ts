@@ -1,6 +1,8 @@
 /** State of one bot, from one `bot-status/*.md` file. */
 export interface BotStatus {
   id: string;
+  /** Human name from the `bot:` field or the first heading. It is the ID when no name is found. */
+  name: string;
   /** Lower-case state name. Unknown names stay as they are. `unknown` means no state. */
   state: string;
   /** True when the state matches a waiting prefix. */

@@ -14,15 +14,16 @@ Live Grok Bot status and Handy push-to-talk daemon for Elgato Stream Deck. No of
 
 - **Row 1 (Controls and summary):**
   - **Key 0 — Next Waiting:** Pulsing amber badge with waiting count. Tap opens the newest waiting bot. Hold opens the bot and starts Handy dictation.
-  - **Key 1 — Active / Loops:** Spinning cyan ring with active bot and Sandcastle loop count.
+  - **Key 1 — Active / Loops:** Spinning cyan ring with active bot and Sandcastle loop count. The key is dark when nothing runs.
   - **Key 2 — Alerts:** Flashing red border on loop crash, stall, or low disk. Shows green OK when clear.
   - **Key 3 — HOLD TO TALK:** Dedicated Handy push-to-talk key (`ctrl_left+space`). Turns pulsing red while held. Releases to paste text into Grok Bot.
   - **Key 4 — SEND:** Lights up green after dictation. One tap sends Enter. Set `autoSendAfterDictate: true` in `config.yaml` for instant send on release.
 - **Rows 2 to 3 (Bot grid, Keys 5 to 14):**
-  - Shows live bot tiles sorted by urgency (waiting states first, then active bots and running loops, then paused or done).
+  - Shows only the bots that need your response (waiting states), sorted by name. Paused, idle, done, active and unknown bots get no tile. The keys are dark when no bot waits, and Key 0 shows a calm all-clear ring.
+  - Each tile shows the human bot name (the `bot:` frontmatter field or the first heading) on up to 2 lines, in white on a pulsing amber frame. Letters with marks, such as `ą ł ż`, show as plain letters.
   - Tap opens that bot in Grok Bot via `grokbot://app/v1/agent?id=<id>`.
   - Hold (350 ms or more) opens that bot and holds Handy push-to-talk.
-  - Key 14 becomes **Next Page** when more than 10 bots exist.
+  - Key 14 becomes **Next Page** when more than 10 bots wait.
 
 ## Run the Daemon
 

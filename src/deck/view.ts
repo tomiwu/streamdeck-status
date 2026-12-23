@@ -1,5 +1,4 @@
-import { shortLabel } from "../render/font.js";
-import type { IconKind, IconRequest } from "../render/icons.js";
+import type { IconRequest } from "../render/icons.js";
 import type { BotStatus, StatusSnapshot } from "../status/types.js";
 import type { BotKey, Page } from "./pager.js";
 import type { KeyIcons } from "./painter.js";
@@ -13,12 +12,9 @@ export interface ViewInput {
   talk: TalkState;
 }
 
-const BOT_KINDS: readonly IconKind[] = ["waiting", "active", "paused"];
-
-/** The icon of one bot tile. It follows the urgency rank. A state that is not known gets the paused icon. */
+/** The icon of one bot tile. Only bots that wait get a tile. The tile shows the human name. */
 export function botIcon(bot: BotStatus): IconRequest {
-  const kind = BOT_KINDS[urgencyRank(bot)] as IconKind;
-  return { kind, label: shortLabel(bot.id.toUpperCase()) };
+  return { kind: "waiting-bot", label: bot.name };
 }
 
 /** Count of bots and of live loops that run now. */
@@ -32,9 +28,10 @@ function nextWaitingIcon(snapshot: StatusSnapshot): IconRequest {
   return waiting > 0 ? { kind: "waiting", label: String(waiting) } : { kind: "done" };
 }
 
-function activeIcon(snapshot: StatusSnapshot): IconRequest {
+/** The active count, or a dark key when nothing runs. */
+function activeIcon(snapshot: StatusSnapshot): IconRequest | undefined {
   const count = activeCount(snapshot);
-  return count > 0 ? { kind: "active", label: String(count) } : { kind: "paused" };
+  return count > 0 ? { kind: "active", label: String(count) } : undefined;
 }
 
 function botKeyIcon(key: BotKey): IconRequest | undefined {
@@ -42,7 +39,7 @@ function botKeyIcon(key: BotKey): IconRequest | undefined {
   return key.kind === "next-page" ? { kind: "next-page", label: key.label } : undefined;
 }
 
-/** Make the icon of each of the 15 keys. */
+/** Make the icon of each of the 15 keys. The page must hold only actionable bots. */
 export function buildIcons(input: ViewInput): KeyIcons {
   const icons: (IconRequest | undefined)[] = new Array(KEY_COUNT).fill(undefined);
   const { snapshot, talk } = input;

@@ -1,9 +1,9 @@
 import type { BotStatus } from "../status/types.js";
 import type { DeckDevice, KeyHandler, Timers } from "./types.js";
 
-/** Make a bot for tests. */
-export function bot(id: string, state: string, waiting = false): BotStatus {
-  return { id, state, waiting, summary: "" };
+/** Make a bot for tests. The name is the ID when the test gives no name. */
+export function bot(id: string, state: string, waiting = false, name = id): BotStatus {
+  return { id, name, state, waiting, summary: "" };
 }
 
 /** A deck in memory. It records the frames. It can fail to open and it can be unplugged. */

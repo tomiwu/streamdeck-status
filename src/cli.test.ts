@@ -20,7 +20,7 @@ function statusText(generatedAt: string, bots: [string, string, boolean][]): str
   return JSON.stringify({
     version: 1,
     generatedAt,
-    bots: bots.map(([id, state, waiting]) => ({ id, state, waiting, summary: "" })),
+    bots: bots.map(([id, state, waiting]) => ({ id, name: id, state, waiting, summary: "" })),
     loops: [],
     alerts: [],
   });
@@ -115,18 +115,22 @@ describe("start", () => {
     const { device, signal, done } = await started(configText("deck:\n  brightness: 30\n"));
     expect(device.opens).toBe(1);
     expect(device.brightness).toBe(30);
-    expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "waiting", label: "ALPHA" }));
-    expect(lastFrame(device, 6)).toEqual(renderIcon({ kind: "active", label: "BETA" }));
+    expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "waiting-bot", label: "alpha" }));
+    expect(lastFrame(device, 6)?.every((byte) => byte === 0)).toBe(true);
     signal();
     expect(await done).toBe(0);
   });
 
   it("reads the status again at the interval of the file source", async () => {
     const { device, timers, files, signal, done } = await started();
-    files[STATUS_PATH] = statusText("t2", [["gamma", "done", false]]);
+    files[STATUS_PATH] = statusText("t2", [["gamma", "waiting", true]]);
     timers.advance(FILE_POLL_MS);
     await settle();
-    expect(lastFrame(device, 5)).toEqual(renderIcon({ kind: "paused", label: "GAMMA" }));
+    // The tile is animated. Its pulse repeats after 12 ticks.
+    const pulse = Array.from({ length: 12 }, (_, tick) =>
+      renderIcon({ kind: "waiting-bot", label: "gamma", tick }),
+    );
+    expect(pulse).toContainEqual(lastFrame(device, 5));
     signal();
     await done;
   });

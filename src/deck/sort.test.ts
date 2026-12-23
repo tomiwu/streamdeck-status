@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bot } from "./fakes.js";
-import { sortByUrgency, urgencyRank } from "./sort.js";
+import { actionableBots, urgencyRank } from "./sort.js";
 
 describe("urgencyRank", () => {
   it.each([
@@ -16,22 +16,33 @@ describe("urgencyRank", () => {
   });
 });
 
-describe("sortByUrgency", () => {
-  it("puts waiting first, then active, then paused and done", () => {
-    const sorted = sortByUrgency([
+describe("actionableBots", () => {
+  it("keeps only waiting bots", () => {
+    const bots = actionableBots([
       bot("d", "done"),
       bot("a", "active"),
       bot("w", "waiting", true),
       bot("p", "paused"),
       bot("r", "running"),
+      bot("i", "idle"),
+      bot("u", "unknown"),
       bot("x", "waiting-review", true),
     ]);
-    expect(sorted.map((item) => item.id)).toEqual(["w", "x", "a", "r", "d", "p"]);
+    expect(bots.map((item) => item.id)).toEqual(["w", "x"]);
+  });
+
+  it("sorts by name and then by ID", () => {
+    const bots = actionableBots([
+      bot("3", "waiting", true, "Zeta"),
+      bot("2", "waiting", true, "Alpha"),
+      bot("1", "waiting", true, "Alpha"),
+    ]);
+    expect(bots.map((item) => item.id)).toEqual(["1", "2", "3"]);
   });
 
   it("does not change the input", () => {
-    const input = [bot("b", "done"), bot("a", "active")];
-    sortByUrgency(input);
+    const input = [bot("b", "waiting", true), bot("a", "waiting", true)];
+    actionableBots(input);
     expect(input.map((item) => item.id)).toEqual(["b", "a"]);
   });
 });

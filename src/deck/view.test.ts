@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StatusSnapshot } from "../status/types.js";
 import { bot } from "./fakes.js";
 import { buildPage } from "./pager.js";
-import { sortByUrgency } from "./sort.js";
+import { actionableBots } from "./sort.js";
 import { IDLE_TALK, endTalk, startTalk } from "./talk.js";
 import { activeCount, botIcon, buildIcons } from "./view.js";
 
@@ -18,32 +18,24 @@ function snapshot(overrides: Partial<StatusSnapshot> = {}): StatusSnapshot {
 }
 
 function icons(snap: StatusSnapshot, talk = IDLE_TALK, page = 0) {
-  return buildIcons({ snapshot: snap, page: buildPage(sortByUrgency(snap.bots), page), talk });
+  return buildIcons({ snapshot: snap, page: buildPage(actionableBots(snap.bots), page), talk });
 }
 
 describe("botIcon", () => {
-  it.each([
-    ["waiting", true, "waiting"],
-    ["active", false, "active"],
-    ["running", false, "active"],
-    ["paused", false, "paused"],
-    ["done", false, "paused"],
-    ["strange", false, "paused"],
-  ])("state %s gives the %s icon", (state, waiting, kind) => {
-    expect(botIcon(bot("alpha", state, waiting)).kind).toBe(kind);
-  });
-
-  it("uses a short upper-case label", () => {
-    expect(botIcon(bot("alphabet", "active")).label).toBe("ALPH");
+  it("gives the waiting bot tile with the human name, not the ID", () => {
+    expect(botIcon(bot("0f3a9c1d", "waiting", true, "Filtr Połączeń"))).toEqual({
+      kind: "waiting-bot",
+      label: "Filtr Połączeń",
+    });
   });
 });
 
 describe("fixed keys", () => {
-  it("shows idle icons when nothing happens", () => {
+  it("shows a calm all-clear state when nothing needs a response", () => {
     const result = icons(snapshot());
     expect(result.slice(0, 5)).toEqual([
       { kind: "done" },
-      { kind: "paused" },
+      undefined,
       { kind: "alert-clear" },
       { kind: "talk-idle" },
       { kind: "send-idle" },
@@ -80,15 +72,38 @@ describe("fixed keys", () => {
 });
 
 describe("bot keys", () => {
-  it("puts sorted bots on Keys 5 and up", () => {
-    const result = icons(snapshot({ bots: [bot("d", "done"), bot("w", "waiting", true)] }));
-    expect(result[5]).toMatchObject({ kind: "waiting", label: "W" });
-    expect(result[6]).toMatchObject({ kind: "paused", label: "D" });
-    expect(result[7]).toBeUndefined();
+  it("puts only waiting bots on Keys 5 and up, sorted by name", () => {
+    const result = icons(
+      snapshot({
+        bots: [
+          bot("d", "done"),
+          bot("w2", "waiting", true, "Zeta"),
+          bot("a", "active"),
+          bot("p", "paused"),
+          bot("w1", "waiting-input", true, "Alpha"),
+        ],
+      }),
+    );
+    expect(result[5]).toEqual({ kind: "waiting-bot", label: "Alpha" });
+    expect(result[6]).toEqual({ kind: "waiting-bot", label: "Zeta" });
+    expect(result.slice(7).every((icon) => icon === undefined)).toBe(true);
   });
 
-  it("shows Next Page 1/2 on Key 14 for 11 bots", () => {
-    const bots = Array.from({ length: 11 }, (_, i) => bot(`b${i}`, "active"));
+  it("keeps Keys 5 to 14 blank and shows only the active count when no bot waits", () => {
+    const result = icons(snapshot({ bots: [bot("a", "active"), bot("p", "paused")] }));
+    expect(result[0]).toEqual({ kind: "done" });
+    expect(result[1]).toEqual({ kind: "active", label: "1" });
+    expect(result.slice(5).every((icon) => icon === undefined)).toBe(true);
+  });
+
+  it("never shows the paused icon", () => {
+    const states = ["paused", "done", "idle", "unknown", "strange", "active"];
+    const result = icons(snapshot({ bots: states.map((state) => bot(state, state)) }));
+    expect(result.some((icon) => (icon?.kind as string) === "paused")).toBe(false);
+  });
+
+  it("shows Next Page 1/2 on Key 14 for 11 waiting bots", () => {
+    const bots = Array.from({ length: 11 }, (_, i) => bot(`b${i}`, "waiting", true));
     expect(icons(snapshot({ bots }))[14]).toEqual({ kind: "next-page", label: "1/2" });
   });
 });

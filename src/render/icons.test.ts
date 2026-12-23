@@ -2,13 +2,12 @@ import { describe, expect, it } from "vitest";
 import { FRAME_BYTES } from "./frame.js";
 import { FRAME_INTERVAL_MS, type IconKind, MAX_FPS, isAnimated, renderIcon } from "./icons.js";
 
-const ANIMATED: IconKind[] = ["active", "waiting", "alert", "recording"];
+const ANIMATED: IconKind[] = ["active", "waiting", "waiting-bot", "alert", "recording"];
 const STATIC: IconKind[] = [
   "alert-clear",
   "talk-idle",
   "send-ready",
   "send-idle",
-  "paused",
   "done",
   "next-page",
 ];
@@ -77,6 +76,30 @@ describe("labels", () => {
     const four = renderIcon({ kind: "waiting", label: "ABCD" });
     expect(renderIcon({ kind: "waiting", label: "ABCDEFG" })).toEqual(four);
     expect(four).not.toEqual(renderIcon({ kind: "waiting" }));
+  });
+});
+
+describe("waiting bot tile", () => {
+  it("draws the name on two lines and keeps the text the same on every tick", () => {
+    const named = renderIcon({ kind: "waiting-bot", label: "Stream Deck Status" });
+    const short = renderIcon({ kind: "waiting-bot", label: "Stream" });
+    expect(named).not.toEqual(short);
+    expect(named).not.toEqual(renderIcon({ kind: "waiting-bot" }));
+  });
+
+  it("draws letters with diacritics like plain letters", () => {
+    expect(renderIcon({ kind: "waiting-bot", label: "Filtr Połączeń" })).toEqual(
+      renderIcon({ kind: "waiting-bot", label: "FILTR POLACZ" }),
+    );
+  });
+
+  it("draws white text in the middle of the tile", () => {
+    const frame = renderIcon({ kind: "waiting-bot", label: "W" });
+    const white = [...Array(frame.length / 3).keys()].filter(
+      (pixel) =>
+        frame[pixel * 3] === 255 && frame[pixel * 3 + 1] === 255 && frame[pixel * 3 + 2] === 255,
+    );
+    expect(white.length).toBeGreaterThan(0);
   });
 });
 
