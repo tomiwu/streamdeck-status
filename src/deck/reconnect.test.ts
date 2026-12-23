@@ -91,4 +91,14 @@ describe("Reconnector", () => {
     expect(device.opens).toBe(1);
     expect(device.closes).toBe(1);
   });
+
+  it("halts the loop and keeps the device open", async () => {
+    const { device, reconnector } = setup();
+    expect(reconnector.isStopped).toBe(false);
+    reconnector.halt();
+    expect(reconnector.isStopped).toBe(true);
+    expect(device.closes).toBe(0);
+    await reconnector.start();
+    expect(device.opens).toBe(0);
+  });
 });

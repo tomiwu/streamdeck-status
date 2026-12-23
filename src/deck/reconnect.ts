@@ -44,8 +44,18 @@ export class Reconnector {
     await this.connect();
   }
 
-  async stop(): Promise<void> {
+  /** True after `halt` or `stop`. */
+  get isStopped(): boolean {
+    return this.stopped;
+  }
+
+  /** Stop the open loop. The device stays open. */
+  halt(): void {
     this.stopped = true;
+  }
+
+  async stop(): Promise<void> {
+    this.halt();
     await this.device.close();
   }
 

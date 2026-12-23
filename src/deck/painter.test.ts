@@ -61,4 +61,20 @@ describe("KeyPainter", () => {
     await painter.paint(icons(), 0);
     expect(device.framesOf(0)).toHaveLength(1);
   });
+
+  it("clears every key to dark and draws a changed key again after", async () => {
+    const device = new FakeDeckDevice();
+    const painter = new KeyPainter(device);
+    await painter.paint(icons([{ kind: "done" }]), 0);
+    await painter.clear();
+    expect(device.framesOf(0)).toHaveLength(2);
+    expect(
+      device
+        .framesOf(0)
+        .at(-1)
+        ?.every((byte) => byte === 0),
+    ).toBe(true);
+    await painter.paint(icons([{ kind: "done" }]), 1);
+    expect(device.framesOf(0)).toHaveLength(3);
+  });
 });
